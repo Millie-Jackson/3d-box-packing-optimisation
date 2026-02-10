@@ -22,6 +22,10 @@ from packing_opt.models import Container, PlacedBox, Dimension3D, Position3D
 
 
 
+AABB = Tuple[int, int, int, int, int, int] # (x0, x1, y0, y1, z0, z1) end-explusive
+
+
+
 def is_within_continer(position: Position3D, dimensions: Dimension3D, container: Container) -> bool:
     """
     Check whether a box at a given position and size fits entirely
@@ -32,6 +36,16 @@ def is_within_continer(position: Position3D, dimensions: Dimension3D, container:
     length, width, height = dimensions
 
     return (x >= 0 and y >= 0 and z >= 0 and x + length <= container.length and y + width <= container.width and z + height <= container.height)
+
+def make_aabb(position: Position3D, dimensions: Dimension3D) -> AABB:
+    """
+    Build an axis-aligned bounding box tuple (end-exclusive).
+    """
+
+    x, y, z = position
+    length, width, height = dimensions
+
+    return (x, x + length, y, y + width, z, z + height)
 
 def aabb_overlap(box_a: PlacedBox, box_b: PlacedBox) -> bool:
     """
@@ -45,13 +59,13 @@ def aabb_overlap(box_a: PlacedBox, box_b: PlacedBox) -> bool:
 
     return (ax0 < bx1 and ax1 > bx0 and ay0 < by1 and ay1 > by0 and az0 < bz1 and az1 > bz0)
 
-def overlaps_any(candidate: PlacedBox, placed_boxes: List[PlacedBox]) -> bool:
+def overlaps_any_aabb(candidate_aabb: AABB, placed_boxes: list[PlacedBox]) -> bool:
     """
-    Check whether a candidate box overlaps with any already placed box.
+    Check whether a candidate AABB overlaps with any already placed box.
     """
 
-    for other in placed_boxes:
-        if aabb_overlap(candidate, other):
+    for placed in placed_boxes:
+        if aabb_overlap(candidate_aabb, placed.axis_aligned_bounding_box()):
             return True
     
     return False
@@ -69,6 +83,6 @@ def can_place_box(*, container: Container, position: Position3D, dimensions: Dim
     if not is_within_continer(position, dimensions, container):
         return False
     
-    candidate = PlacedBox(box=None, x=position[0], y=position[1], z=position[2], length=dimensions[0], width=dimensions[1], height=dimensions[2])
+    candidate_aabb = make_aabb(position, dimensions)
 
-    return not overlaps_any(candidate, container.placed_boxes)
+    return not overlaps_any_aabb(candidate_aabb, container.placed_boxes)
